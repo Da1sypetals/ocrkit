@@ -42,8 +42,10 @@ function MarkdownImage(props: { src: string; alt: string }) {
     <Image
       src={props.src}
       accessibilityLabel={props.alt}
-      class="w-full rounded-[10px]"
+      class="w-full max-w-full rounded-[10px]"
       style={{
+        width: "100%",
+        maxWidth: "100%",
         aspectRatio: size()
           ? `${size()?.width ?? 1} / ${size()?.height ?? 1}`
           : undefined,
