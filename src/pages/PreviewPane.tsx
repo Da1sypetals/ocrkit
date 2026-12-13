@@ -1,5 +1,5 @@
 import { Image, Scroll, Text, View, signal } from "nsh";
-import { Button, Editor, Progress, TextView } from "nsh/base";
+import { Button, Editor, TextView } from "nsh/base";
 import { copyTaskMarkdown, retryTask, selectedTask, snap } from "../store";
 import { IconButton, SegmentedControl } from "../ui/controls";
 import { Icon } from "../ui/Icon";
@@ -29,11 +29,29 @@ const TEXTVIEW_CLASSES = {
   image: "rounded-[10px]",
 };
 
+function MarkdownImage(props: { src: string; alt: string }) {
+  const size = signal<{ width: number; height: number } | null>(null);
+  return (
+    <Image
+      src={props.src}
+      accessibilityLabel={props.alt}
+      class="w-full rounded-[10px]"
+      style={{
+        aspectRatio: size()
+          ? `${size()?.width ?? 1} / ${size()?.height ?? 1}`
+          : undefined,
+      }}
+      onLoad={(e) => size.set(e.size)}
+    />
+  );
+}
+
 function resolveImageSrc(outputDir: string | undefined, src: string): string {
   if (/^(https?:|data:|file:)/.test(src)) return src;
   if (!outputDir) return src;
   const clean = src.replace(/^\.\//, "");
-  return `file://${outputDir}/${clean}`;
+  const rel = clean.includes("/") ? clean : `imgs/${clean}`;
+  return `file://${outputDir}/${rel}`;
 }
 
 function StatusBody(props: { title: string; detail?: string }) {
@@ -91,18 +109,17 @@ export function PreviewPane() {
       ) : current()?.status === "running" ? (
         <View class="flex-1 items-center justify-center gap-4 px-8">
           <Text class="text-base text-foreground">正在识别</Text>
-          <Progress
-            indeterminate={snap().progress <= 0}
-            value={
-              snap().progress > 0
-                ? Math.min(100, Math.round(snap().progress * 100))
-                : undefined
-            }
+          <View
             accessibilityLabel="正在识别"
-            trackClass="h-1.5 w-56 rounded-full bg-muted"
-            indicatorClass="rounded-full bg-progress-bar"
-            class="w-56"
-          />
+            class="h-1.5 w-56 rounded-full bg-muted"
+          >
+            <View
+              class="h-full rounded-full bg-progress-bar"
+              style={{
+                width: `${Math.min(100, Math.round(snap().progress * 100))}%`,
+              }}
+            />
+          </View>
           {snap().progress > 0 ? (
             <Text class="text-sm text-muted-foreground">
               {`${Math.min(100, Math.round(snap().progress * 100))}%`}
@@ -152,10 +169,9 @@ export function PreviewPane() {
             class="px-6 py-5 text-[15px] leading-7 text-foreground"
             classes={TEXTVIEW_CLASSES}
             renderImage={(image) => (
-              <Image
+              <MarkdownImage
                 src={resolveImageSrc(current()?.outputDir, image.src)}
-                accessibilityLabel={image.alt || image.src}
-                class="w-full rounded-[10px]"
+                alt={image.alt || image.src}
               />
             )}
           />
