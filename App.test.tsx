@@ -33,3 +33,53 @@ test("主题菜单列出四套主题", async () => {
   await app.waitFor("Nocturne");
   await app.press("Forest");
 });
+
+test(
+  "点击任务卡片切换预览任务",
+  async () => {
+    const engine = new Engine();
+    const stamp = `${Date.now()}`;
+    const dirA = `${engine.outputsRoot()}/seltest-a-${stamp}`;
+    const dirB = `${engine.outputsRoot()}/seltest-b-${stamp}`;
+    try {
+      await engine.loadModel();
+      const resA = await engine.processFile("fixtures/hello.png", dirA);
+      const resB = await engine.processFile("fixtures/hello.pdf", dirB);
+      engine.saveTasks(
+        JSON.stringify({
+          version: 1,
+          selectedId: "sel-a",
+          tasks: [
+            {
+              id: "sel-a",
+              name: "甲任务",
+              kind: "image",
+              size: 1,
+              status: "done",
+              outputDir: dirA,
+              markdownPath: resA.markdownPath,
+            },
+            {
+              id: "sel-b",
+              name: "乙任务",
+              kind: "pdf",
+              size: 1,
+              status: "done",
+              outputDir: dirB,
+              markdownPath: resB.markdownPath,
+            },
+          ],
+        }),
+      );
+      const app = await open("./App.tsx");
+      await app.waitFor("甲任务");
+      await app.press("乙任务");
+      await app.waitFor("Hello OcrKit");
+    } finally {
+      Engine.deleteOutput(dirA);
+      Engine.deleteOutput(dirB);
+      await engine.unloadModel();
+    }
+  },
+  600000,
+);

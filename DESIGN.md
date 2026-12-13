@@ -2,7 +2,7 @@
 
 ## 设计系统
 
-- 主题令牌来自 epostit 的四套主题（`morganite` 默认、`forest`、`dawn`、`nocturne`），数值见 `REQUIREMENTS.md` 第 3 节与 `src/ui/themes.ts`。
+- 主题令牌来自 epostit 的四套主题（`morganite` 默认、`forest`、`dawn`、`nocturne`），数值见 `src/ui/themes.ts`。
 - 字体：`JetBrains Mono`，中文回退 `Source Han Serif CN`、`Source Han Serif SC`、`Noto Serif SC`、`Songti SC`。正文 15px，次级信息小字号 muted 色。
 - 圆角：常规 10px，窗口外框 28px。边框 1px 低透明度前景色。
 - 组件只从 `src/ui/` 层组合，页面代码负责布局与状态传递。
