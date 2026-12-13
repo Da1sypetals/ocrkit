@@ -15,6 +15,15 @@ export const THEME_LABELS: Record<ThemeId, string> = {
   nocturne: "Nocturne",
 };
 
+// 每套主题自带固定的明暗外观，应用外观只由手动选择的主题决定，
+// 不跟随系统外观自动切换（文字与背景颜色因此不会自行变化）。
+export const THEME_SCHEME: Record<ThemeId, "light" | "dark"> = {
+  morganite: "light",
+  forest: "light",
+  dawn: "light",
+  nocturne: "dark",
+};
+
 const FONT =
   '"JetBrains Mono", "Source Han Serif CN", "Source Han Serif SC", "Noto Serif SC", "Songti SC"';
 

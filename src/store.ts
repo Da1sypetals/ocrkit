@@ -1,7 +1,7 @@
-import { Clipboard, setTheme, signal } from "nsh";
+import { Clipboard, setColorScheme, setTheme, signal } from "nsh";
 import { stat } from "fs/promises";
 import { Engine } from "ocrkit/native";
-import { THEMES, isThemeId } from "./ui/themes";
+import { THEMES, THEME_SCHEME, isThemeId } from "./ui/themes";
 import type { ThemeId } from "./ui/themes";
 
 // 任务与运行队列由 TSX 持有，模型状态与配置由 Rust 持有。
@@ -11,11 +11,15 @@ export const engine = new Engine();
 export const snap = signal(engine.snapshot);
 engine.onChange((next) => snap.set(next));
 
-// 应用配置文件中保存的主题在界面挂载前生效。
+// 应用配置文件中保存的主题在界面挂载前生效，外观固定为该主题的明暗，
+// 不跟随系统外观切换。
 {
   const saved = engine.snapshot.theme;
   if (isThemeId(saved)) {
     setTheme(THEMES[saved as ThemeId]);
+    setColorScheme(THEME_SCHEME[saved as ThemeId]);
+  } else {
+    setColorScheme("light");
   }
 }
 
@@ -628,5 +632,6 @@ export async function copyTaskMarkdown(task: TaskRecord): Promise<boolean> {
 
 export function applyTheme(id: ThemeId): void {
   setTheme(THEMES[id]);
+  setColorScheme(THEME_SCHEME[id]);
   engine.setTheme(id);
 }
