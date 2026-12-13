@@ -1,6 +1,6 @@
 import { Image, Scroll, Text, View, signal } from "nsh";
 import { Button, Editor, Progress, TextView } from "nsh/base";
-import { copyTaskMarkdown, retryTask, selectedTask } from "../store";
+import { copyTaskMarkdown, retryTask, selectedTask, snap } from "../store";
 import { IconButton, SegmentedControl } from "../ui/controls";
 import { Icon } from "../ui/Icon";
 
@@ -51,6 +51,7 @@ function StatusBody(props: { title: string; detail?: string }) {
 
 export function PreviewPane() {
   const current = () => selectedTask();
+  const progress = snap().progress;
   return (
     <View class="h-full min-w-0 flex-1 flex-col bg-background">
       <View class="h-12 flex-row items-center gap-2 border-b border-border px-4">
@@ -92,12 +93,22 @@ export function PreviewPane() {
         <View class="flex-1 items-center justify-center gap-4 px-8">
           <Text class="text-base text-foreground">正在识别</Text>
           <Progress
-            indeterminate
+            indeterminate={progress <= 0}
+            value={
+              progress > 0
+                ? Math.min(100, Math.round(progress * 100))
+                : undefined
+            }
             accessibilityLabel="正在识别"
             trackClass="h-1.5 w-56 rounded-full bg-muted"
-            indicatorClass="rounded-full bg-progress-bar w-1/3"
+            indicatorClass="rounded-full bg-progress-bar"
             class="w-56"
           />
+          {progress > 0 ? (
+            <Text class="text-sm text-muted-foreground">
+              {`${Math.min(100, Math.round(progress * 100))}%`}
+            </Text>
+          ) : null}
           <Text class="text-sm text-muted-foreground">{current()?.name}</Text>
         </View>
       ) : current()?.status === "failed" ? (

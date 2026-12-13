@@ -18,6 +18,8 @@ pub struct Snapshot {
     pub busy: bool,
     /// MLX 占用字节数（活动内存与缓存之和）。
     pub gpu_bytes: f64,
+    /// 当前任务完成比例，0.0 表示未知或空闲。
+    pub progress: f64,
     /// 当前主题名。
     pub theme: String,
     /// 左栏宽度，单位 points。
@@ -32,6 +34,7 @@ impl Default for Snapshot {
             loaded: false,
             busy: false,
             gpu_bytes: 0.0,
+            progress: 0.0,
             theme: "morganite".to_owned(),
             sidebar_width: 280.0,
             split_ratio: 0.55,
@@ -256,7 +259,9 @@ fn worker_tx() -> mpsc::Sender<WorkerCmd> {
                             out_dir,
                             reply,
                         } => {
+                            update_snapshot(|s| s.progress = 0.0);
                             let result = process_file_on(&mut service, &path, &out_dir);
+                            update_snapshot(|s| s.progress = 0.0);
                             let _ = reply.send((
                                 result,
                                 service.is_some(),
@@ -269,8 +274,10 @@ fn worker_tx() -> mpsc::Sender<WorkerCmd> {
                             out_dir,
                             reply,
                         } => {
+                            update_snapshot(|s| s.progress = 0.0);
                             let result =
                                 process_bytes_on(&mut service, &bytes, &name, &out_dir);
+                            update_snapshot(|s| s.progress = 0.0);
                             let _ = reply.send((
                                 result,
                                 service.is_some(),
@@ -328,11 +335,15 @@ fn process_file_on(
     let svc = service
         .as_mut()
         .ok_or_else(|| "模型尚未加载".to_owned())?;
+    let mut progress_cb = |frac: f64| {
+        update_snapshot(|s| s.progress = frac.clamp(0.0, 1.0));
+    };
     let output = if is_pdf {
-        svc.process_pdf(&input).map_err(|e| format!("{e:#}"))?
+        svc.process_pdf_with_progress(&input, &mut progress_cb)
+            .map_err(|e| format!("{e:#}"))?
     } else {
         let image = image::open(&input).map_err(|e| format!("读取图片失败：{e}"))?;
-        svc.process_image_document(&image, &name)
+        svc.process_pages_with_progress(std::slice::from_ref(&image), &name, &mut progress_cb)
             .map_err(|e| format!("{e:#}"))?
     };
     write_output(&output, Path::new(out_dir), &stem)
@@ -353,8 +364,11 @@ fn process_bytes_on(
     let svc = service
         .as_mut()
         .ok_or_else(|| "模型尚未加载".to_owned())?;
+    let mut progress_cb = |frac: f64| {
+        update_snapshot(|s| s.progress = frac.clamp(0.0, 1.0));
+    };
     let output = svc
-        .process_image_document(&image, name)
+        .process_pages_with_progress(std::slice::from_ref(&image), name, &mut progress_cb)
         .map_err(|e| format!("{e:#}"))?;
     write_output(&output, Path::new(out_dir), &stem)
 }

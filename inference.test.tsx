@@ -35,6 +35,9 @@ test(
 
       // PDF 已由推理库渲染过，再次统计页数仍须成功。
       expect(await Engine.pdfPages("fixtures/hello.pdf")).toBe(1);
+
+      // 处理结束后进度复位为 0。
+      expect(engine.snapshot.progress).toBe(0);
     } finally {
       for (const dir of dirs) {
         try {

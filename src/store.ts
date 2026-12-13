@@ -175,15 +175,24 @@ async function runTask(id: string): Promise<void> {
   try {
     const outDir = task.outputDir ?? (await reserveOutputDir(task.name));
     patchTask(id, { outputDir: outDir });
-    const result = task.bytes
-      ? await engine.processImageBytes(task.bytes, task.name, outDir)
-      : await engine.processFile(task.sourcePath ?? "", outDir);
-    patchTask(id, {
-      status: "done",
-      markdown: result.markdown,
-      markdownPath: result.markdownPath,
-      outputDir: outDir,
-    });
+    // 处理期间定时镜像 Rust 快照，使进度与 GPU 占用持续刷新。
+    const timer = setInterval(() => {
+      snap.set(engine.snapshot);
+    }, 200);
+    try {
+      const result = task.bytes
+        ? await engine.processImageBytes(task.bytes, task.name, outDir)
+        : await engine.processFile(task.sourcePath ?? "", outDir);
+      patchTask(id, {
+        status: "done",
+        markdown: result.markdown,
+        markdownPath: result.markdownPath,
+        outputDir: outDir,
+      });
+    } finally {
+      clearInterval(timer);
+      snap.set(engine.snapshot);
+    }
   } catch (error) {
     patchTask(id, { status: "failed", error: errorMessage(error) });
   }
