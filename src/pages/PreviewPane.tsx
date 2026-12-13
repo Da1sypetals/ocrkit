@@ -1,7 +1,14 @@
-import { Image, Scroll, Text, View, signal } from "nsh";
-import { Button, Editor, TextView } from "nsh/base";
-import { copyTaskMarkdown, retryTask, selectedTask, snap } from "../store";
-import { IconButton, SegmentedControl } from "../ui/controls";
+import { Image, Scroll, Text, View, signal, token } from "nsh";
+import { Button, Editor, TextView, Tooltip } from "nsh/base";
+import {
+  copyTaskMarkdown,
+  errorMessage,
+  notice,
+  retryTask,
+  selectedTask,
+  snap,
+} from "../store";
+import { SegmentedControl } from "../ui/controls";
 import { Icon } from "../ui/Icon";
 
 export const previewMode = signal<"preview" | "markdown">("preview");
@@ -69,6 +76,21 @@ function StatusBody(props: { title: string; detail?: string }) {
 
 export function PreviewPane() {
   const current = () => selectedTask();
+  const copied = signal(false);
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  const copyCurrent = async () => {
+    const task = current();
+    if (!task) return;
+    try {
+      if (await copyTaskMarkdown(task)) {
+        copied.set(true);
+        if (copiedTimer !== undefined) clearTimeout(copiedTimer);
+        copiedTimer = setTimeout(() => copied.set(false), 1600);
+      }
+    } catch (error) {
+      notice.set({ title: "复制失败", lines: [errorMessage(error)] });
+    }
+  };
   return (
     <View class="h-full min-w-0 flex-1 flex-col bg-background">
       <View class="h-12 flex-row items-center gap-2 border-b border-border px-4">
@@ -89,15 +111,33 @@ export function PreviewPane() {
             previewMode.set(id === "markdown" ? "markdown" : "preview")
           }
         />
-        <IconButton
-          icon="copy"
-          label="复制 Markdown"
+        <Button
+          onPress={() => void copyCurrent()}
+          accessibilityLabel={copied() ? "已复制" : "复制 Markdown"}
+          tooltip={
+            <Tooltip class="rounded-[6px] bg-popover px-2 py-1 shadow-md">
+              <Text class="text-xs text-popover-foreground">
+                {copied() ? "已复制" : "复制 Markdown"}
+              </Text>
+            </Tooltip>
+          }
           disabled={!current() || current()?.status !== "done"}
-          onPress={() => {
-            const task = current();
-            if (task) void copyTaskMarkdown(task);
-          }}
-        />
+          class="flex-row items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 hover:bg-accent active:bg-accent disabled:opacity-40"
+        >
+          {copied() ? (
+            <Icon
+              name="check"
+              size={14}
+              label="已复制"
+              tint={token("accent-foreground")}
+            />
+          ) : (
+            <Icon name="copy" size={14} label="复制 Markdown" />
+          )}
+          <Text class="text-sm text-foreground">
+            {copied() ? "已复制" : "复制 Markdown"}
+          </Text>
+        </Button>
       </View>
       {!current() ? (
         <StatusBody

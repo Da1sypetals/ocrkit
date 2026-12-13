@@ -1,5 +1,5 @@
 import { List, Text, View, effect, keymap, mount, signal, token } from "nsh";
-import { Menu, MenuItem, ResizablePanel, ResizablePanelGroup } from "nsh/base";
+import { Menu, MenuItem, ResizablePanel, ResizablePanelGroup, Tooltip } from "nsh/base";
 import { currentWindow } from "nsh/desktop";
 import {
   addPaths,
@@ -36,7 +36,11 @@ function ThemeMenu() {
       trigger={
         <View
           accessibilityLabel="切换主题"
-          tooltip="切换主题"
+          tooltip={
+            <Tooltip class="rounded-[6px] bg-popover px-2 py-1 shadow-md">
+              <Text class="text-xs text-popover-foreground">切换主题</Text>
+            </Tooltip>
+          }
           class="items-center justify-center rounded-[10px] p-1 hover:bg-accent active:bg-accent"
         >
           <Icon name="palette" size={16} label="切换主题" />

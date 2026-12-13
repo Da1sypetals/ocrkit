@@ -139,3 +139,43 @@ test("搜索按文件名过滤任务，Escape 清空并失焦，列表按创建�
   await app.wait(300);
   await app.waitFor("beta 报告");
 });
+
+test(
+  "复制 Markdown 成功后短暂显示已复制反馈",
+  async () => {
+    const engine = new Engine();
+    const stamp = `${Date.now()}`;
+    const dir = `${engine.outputsRoot()}/copytest-${stamp}`;
+    try {
+      await engine.loadModel();
+      const res = await engine.processFile("fixtures/hello.png", dir);
+      engine.saveTasks(
+        JSON.stringify({
+          version: 1,
+          selectedId: "copy-a",
+          tasks: [
+            {
+              id: "copy-a",
+              name: "复制任务",
+              kind: "image",
+              size: 1,
+              status: "done",
+              outputDir: dir,
+              markdownPath: res.markdownPath,
+            },
+          ],
+        }),
+      );
+      const app = await open("./App.tsx");
+      await app.setViewport(1220, 800);
+      await app.waitFor("复制任务");
+      await app.press("复制 Markdown");
+      await app.waitFor("已复制");
+      await app.waitFor("复制 Markdown");
+    } finally {
+      Engine.deleteOutput(dir);
+      await engine.unloadModel();
+    }
+  },
+  600000,
+);

@@ -1,6 +1,6 @@
 import { Text, View, keymap, token } from "nsh";
 import type { InputRef } from "nsh";
-import { Button, Dialog, Input } from "nsh/base";
+import { Button, Dialog, Input, Tooltip } from "nsh/base";
 import { Icon } from "./Icon";
 import type { IconName } from "./Icon";
 
@@ -21,7 +21,11 @@ export function IconButton(props: {
       onPress={props.onPress}
       disabled={props.disabled ?? false}
       accessibilityLabel={props.label}
-      tooltip={props.label}
+      tooltip={
+        <Tooltip class="rounded-[6px] bg-popover px-2 py-1 shadow-md">
+          <Text class="text-xs text-popover-foreground">{props.label}</Text>
+        </Tooltip>
+      }
       hitSlop={2}
       class="items-center justify-center rounded-[10px] p-1 hover:bg-accent active:bg-accent disabled:opacity-40"
     >

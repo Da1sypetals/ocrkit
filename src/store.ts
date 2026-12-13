@@ -615,15 +615,15 @@ export function restoreTasks(): void {
 
 restoreTasks();
 
-export async function copyTaskMarkdown(task: TaskRecord): Promise<void> {
-  if (task.status !== "done") return;
+export async function copyTaskMarkdown(task: TaskRecord): Promise<boolean> {
+  if (task.status !== "done") return false;
   if (!task.markdown && task.markdownPath) {
     await loadMarkdown(task);
   }
   const fresh = tasks().find((entry) => entry.id === task.id);
-  if (fresh?.markdown) {
-    await Clipboard.writeText(fresh.markdown);
-  }
+  if (!fresh?.markdown) return false;
+  await Clipboard.writeText(fresh.markdown);
+  return true;
 }
 
 export function applyTheme(id: ThemeId): void {
