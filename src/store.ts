@@ -132,6 +132,7 @@ function patchTask(id: string, patch: Partial<TaskRecord>): void {
   tasks.update((list) =>
     list.map((task) => (task.id === id ? { ...task, ...patch } : task)),
   );
+  persistTasks();
 }
 
 export function selectedTask(): TaskRecord | undefined {
@@ -264,6 +265,7 @@ export async function addPaths(uris: readonly string[]): Promise<void> {
   if (created.length > 0) {
     tasks.update((list) => [...list, ...created]);
     selectedId.set(created[created.length - 1].id);
+    persistTasks();
     void pump();
   }
   if (rejected.length > 0) {
@@ -302,6 +304,7 @@ export async function addClipboardImage(): Promise<boolean> {
   };
   tasks.update((list) => [...list, task]);
   selectedId.set(task.id);
+  persistTasks();
   void pump();
   return true;
 }
@@ -331,6 +334,9 @@ export async function toggleModel(): Promise<void> {
 
 export function selectTask(id: string): void {
   selectedId.set(id);
+  persistTasks();
+  const task = tasks().find((entry) => entry.id === id);
+  if (task) void loadMarkdown(task);
 }
 
 export function requestDelete(task: TaskRecord): void {
@@ -363,6 +369,7 @@ export async function deleteTask(id: string): Promise<void> {
     const rest = tasks();
     selectedId.set(rest.length > 0 ? rest[rest.length - 1].id : null);
   }
+  persistTasks();
 }
 
 export function requestClear(): void {
@@ -392,6 +399,7 @@ export async function clearAll(): Promise<void> {
   if (selected !== null && !remaining.some((task) => task.id === selected)) {
     selectedId.set(remaining.length > 0 ? remaining[0].id : null);
   }
+  persistTasks();
 }
 
 export function retryTask(id: string): void {
@@ -402,12 +410,176 @@ export function retryTask(id: string): void {
     { ...task, status: "waiting", error: undefined },
   ]);
   selectedId.set(id);
+  persistTasks();
   void pump();
 }
 
+// 任务记录持久化：写入 Application Support/OcrKit/tasks.json，重启后恢复。
+// Markdown 全文不写入该文件，恢复后从输出文件懒加载。
+interface PersistedTask {
+  id: string;
+  name: string;
+  kind: "pdf" | "image";
+  size: number;
+  sourcePath?: string;
+  status: TaskStatus;
+  error?: string;
+  outputDir?: string;
+  markdownPath?: string;
+  bytesB64?: string;
+}
+
+const B64_CHARS =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i];
+    const b = bytes[i + 1];
+    const c = bytes[i + 2];
+    out += B64_CHARS[a >> 2];
+    out += B64_CHARS[((a & 3) << 4) | (b === undefined ? 0 : b >> 4)];
+    out += b === undefined ? "=" : B64_CHARS[((b & 15) << 4) | (c === undefined ? 0 : c >> 6)];
+    out += c === undefined ? "=" : B64_CHARS[c & 63];
+  }
+  return out;
+}
+
+function base64ToBytes(text: string): Uint8Array {
+  const clean = text.replace(/=+$/, "");
+  const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
+  let oi = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = B64_CHARS.indexOf(clean[i]);
+    const b = B64_CHARS.indexOf(clean[i + 1] ?? "A");
+    const c = i + 2 < clean.length ? B64_CHARS.indexOf(clean[i + 2]) : 0;
+    const d = i + 3 < clean.length ? B64_CHARS.indexOf(clean[i + 3]) : 0;
+    if (oi < out.length) out[oi++] = (a << 2) | (b >> 4);
+    if (i + 2 < clean.length && oi < out.length) {
+      out[oi++] = ((b & 15) << 4) | (c >> 2);
+    }
+    if (i + 3 < clean.length && oi < out.length) {
+      out[oi++] = ((c & 3) << 6) | d;
+    }
+  }
+  return out;
+}
+
+function persistTasks(): void {
+  try {
+    const data = {
+      version: 1,
+      selectedId: selectedId(),
+      tasks: tasks().map((task) => ({
+        id: task.id,
+        name: task.name,
+        kind: task.kind,
+        size: task.size,
+        sourcePath: task.sourcePath,
+        status: task.status,
+        error: task.error,
+        outputDir: task.outputDir,
+        markdownPath: task.markdownPath,
+        bytesB64:
+          task.bytes && task.status !== "done"
+            ? bytesToBase64(task.bytes)
+            : undefined,
+      })),
+    };
+    engine.saveTasks(JSON.stringify(data));
+  } catch {
+    // 持久化失败时保持当前界面状态，之后每次变更都会重试写入。
+  }
+}
+
+async function loadMarkdown(task: TaskRecord): Promise<void> {
+  if (!task.markdownPath || task.markdown) return;
+  try {
+    const text = Engine.readText(task.markdownPath);
+    patchTask(task.id, { markdown: text });
+  } catch (error) {
+    patchTask(task.id, {
+      status: "failed",
+      error: `输出文件读取失败：${errorMessage(error)}`,
+    });
+  }
+}
+
+export function restoreTasks(): void {
+  const raw = engine.loadTasks();
+  if (!raw) {
+    // 首次启动：输出根目录中已有的处理结果恢复为已完成任务。
+    const stubs = engine.existingOutputs();
+    if (stubs.length === 0) return;
+    const restored: TaskRecord[] = stubs.map((stub, index) => {
+      let size = 0;
+      try {
+        size = Engine.fileSize(stub.markdownPath);
+      } catch {
+        size = 0;
+      }
+      return {
+        id: `restored-${index}`,
+        name: stub.stem,
+        kind: "pdf",
+        size,
+        status: "done",
+        outputDir: stub.dir,
+        markdownPath: stub.markdownPath,
+      };
+    });
+    tasks.set(restored);
+    const chosen = restored[restored.length - 1];
+    selectedId.set(chosen.id);
+    persistTasks();
+    void loadMarkdown(chosen);
+    return;
+  }
+  try {
+    const data = JSON.parse(raw) as {
+      selectedId?: string | null;
+      tasks?: PersistedTask[];
+    };
+    const restored: TaskRecord[] = (data.tasks ?? []).map((saved) => ({
+      id: saved.id,
+      name: saved.name,
+      kind: saved.kind,
+      size: saved.size,
+      sourcePath: saved.sourcePath,
+      status: saved.status === "running" ? "failed" : saved.status,
+      error:
+        saved.status === "running"
+          ? "应用在处理期间终止，任务已中断，可重新运行。"
+          : saved.error,
+      outputDir: saved.outputDir,
+      markdownPath: saved.markdownPath,
+      bytes: saved.bytesB64 ? base64ToBytes(saved.bytesB64) : undefined,
+    }));
+    tasks.set(restored);
+    const chosen =
+      restored.find((entry) => entry.id === data.selectedId) ??
+      restored[restored.length - 1];
+    selectedId.set(chosen ? chosen.id : null);
+    persistTasks();
+    if (chosen && chosen.status === "done") void loadMarkdown(chosen);
+    if (restored.some((entry) => entry.status === "waiting")) void pump();
+  } catch {
+    // 持久化文件损坏时从空列表开始。
+  }
+}
+
+restoreTasks();
+
 export async function copyTaskMarkdown(task: TaskRecord): Promise<void> {
-  if (task.status !== "done" || !task.markdown) return;
-  await Clipboard.writeText(task.markdown);
+  if (task.status !== "done") return;
+  if (!task.markdown && task.markdownPath) {
+    await loadMarkdown(task);
+  }
+  const fresh = tasks().find((entry) => entry.id === task.id);
+  if (fresh?.markdown) {
+    await Clipboard.writeText(fresh.markdown);
+  }
 }
 
 export function applyTheme(id: ThemeId): void {

@@ -1,4 +1,16 @@
-import { open, test } from "nsh/test";
+import { afterAll, beforeAll, open, test } from "nsh/test";
+import { Engine } from "ocrkit/native";
+
+// 界面测试从空任务列表开始；测试结束后恢复原有任务持久化文件。
+let savedTasks = "";
+beforeAll(() => {
+  const engine = new Engine();
+  savedTasks = engine.loadTasks();
+  engine.saveTasks(JSON.stringify({ version: 1, selectedId: null, tasks: [] }));
+});
+afterAll(() => {
+  new Engine().saveTasks(savedTasks);
+});
 
 test("主界面显示任务区与预览区", async () => {
   const app = await open("./App.tsx");

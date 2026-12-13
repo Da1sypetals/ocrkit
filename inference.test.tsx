@@ -1,6 +1,28 @@
-import { expect, test } from "nsh/test";
+import { afterAll, beforeAll, expect, test } from "nsh/test";
 import { Engine } from "ocrkit/native";
-import { addPaths, clearAll, deleteTask, tasks } from "./src/store";
+import {
+  addPaths,
+  clearAll,
+  deleteTask,
+  engine as storeEngine,
+  restoreTasks,
+  selectedId,
+  tasks,
+} from "./src/store";
+
+// 全部用例从空任务列表开始；测试结束后恢复原有任务持久化文件。
+let savedTasks = "";
+beforeAll(() => {
+  savedTasks = storeEngine.loadTasks();
+  storeEngine.saveTasks(
+    JSON.stringify({ version: 1, selectedId: null, tasks: [] }),
+  );
+  tasks.set([]);
+  selectedId.set(null);
+});
+afterAll(() => {
+  storeEngine.saveTasks(savedTasks);
+});
 
 // 端到端推理验证：加载真实模型，处理 fixtures 中的图片与 PDF，
 // 检查返回的 Markdown 全文与落盘文件。输出写到真实输出根目录下后删除。
@@ -117,6 +139,56 @@ test(
       for (const dir of dirs) {
         expect(() => Engine.fileSize(dir)).toThrow();
       }
+    } finally {
+      await clearAll();
+    }
+  },
+  900000,
+);
+
+test(
+  "任务历史在重启恢复后保留",
+  async () => {
+    try {
+      await addPaths(["fixtures/hello.png"]);
+      await waitUntil(
+        () => tasks().length === 1 && tasks()[0].status === "done",
+      );
+      const id = tasks()[0].id;
+      const dir = tasks()[0].outputDir as string;
+
+      // 模拟重启：清空内存状态后从持久化文件恢复。
+      tasks.set([]);
+      selectedId.set(null);
+      restoreTasks();
+      expect(tasks().length).toBe(1);
+      expect(tasks()[0].id).toBe(id);
+      expect(tasks()[0].status).toBe("done");
+      await waitUntil(
+        () => (tasks()[0].markdown ?? "").includes("Hello OcrKit"),
+      );
+
+      // 运行中任务恢复时标记为失败。
+      storeEngine.saveTasks(
+        JSON.stringify({
+          version: 1,
+          selectedId: null,
+          tasks: [
+            {
+              id: "t-running",
+              name: "hello.pdf",
+              kind: "pdf",
+              size: 1,
+              status: "running",
+              sourcePath: "fixtures/hello.pdf",
+              outputDir: dir,
+            },
+          ],
+        }),
+      );
+      restoreTasks();
+      expect(tasks().length).toBe(1);
+      expect(tasks()[0].status).toBe("failed");
     } finally {
       await clearAll();
     }

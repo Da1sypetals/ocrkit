@@ -60,6 +60,19 @@ pub struct ImageInfo {
     pub height: f64,
 }
 
+/// 输出根目录中已有的一次处理结果，供首次启动时恢复历史记录。
+#[derive(Debug, Clone, PartialEq, JsObject)]
+pub struct OutputStub {
+    /// 输出目录路径。
+    pub dir: String,
+    /// Markdown 文件路径。
+    pub markdown_path: String,
+    /// Markdown 文件名（不含扩展名）。
+    pub stem: String,
+    /// Markdown 修改时间（Unix 秒），用于排序。
+    pub modified: f64,
+}
+
 struct Config {
     theme: String,
     sidebar_width: f64,
@@ -98,6 +111,10 @@ fn app_support_dir() -> PathBuf {
 
 fn config_path() -> PathBuf {
     app_support_dir().join("config.json")
+}
+
+fn tasks_path() -> PathBuf {
+    app_support_dir().join("tasks.json")
 }
 
 /// 检查点目录：优先使用安装同步目录，其次查找仓库根目录的 Checkpoints。
@@ -551,6 +568,83 @@ impl Engine {
     /// 输出根目录路径。
     pub fn outputs_root(&self) -> String {
         outputs_root().to_string_lossy().into_owned()
+    }
+
+    /// 读取持久化的任务记录文件，文件不存在时返回空字符串。
+    pub fn load_tasks(&self) -> String {
+        std::fs::read_to_string(tasks_path()).unwrap_or_default()
+    }
+
+    /// 写入持久化的任务记录文件。空字符串表示删除该文件。
+    pub fn save_tasks(&self, json: String) -> Result<(), String> {
+        let path = tasks_path();
+        if json.is_empty() {
+            if path.exists() {
+                std::fs::remove_file(&path).map_err(|e| format!("{e}"))?;
+            }
+            return Ok(());
+        }
+        let dir = app_support_dir();
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{e}"))?;
+        std::fs::write(path, json).map_err(|e| format!("{e}"))
+    }
+
+    /// 读取文本文件内容，已完成任务的 Markdown 全文在选中时懒加载。
+    pub fn read_text(path: String) -> Result<String, String> {
+        std::fs::read_to_string(&path).map_err(|e| format!("读取文件失败：{e}"))
+    }
+
+    /// 扫描输出根目录中已有的处理结果，按修改时间升序返回。
+    pub fn existing_outputs(&self) -> Vec<OutputStub> {
+        let root = outputs_root();
+        let Ok(entries) = std::fs::read_dir(&root) else {
+            return Vec::new();
+        };
+        let mut found = Vec::new();
+        for entry in entries.flatten() {
+            let dir = entry.path();
+            if !dir.is_dir() {
+                continue;
+            }
+            let Ok(children) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for child in children.flatten() {
+                let path = child.path();
+                let is_md = path
+                    .extension()
+                    .map(|e| e == "md")
+                    .unwrap_or(false)
+                    && path.is_file();
+                if !is_md {
+                    continue;
+                }
+                let modified = child
+                    .metadata()
+                    .and_then(|m| m.modified())
+                    .map(|t| {
+                        t.duration_since(std::time::UNIX_EPOCH)
+                            .map(|d| d.as_secs_f64())
+                            .unwrap_or(0.0)
+                    })
+                    .unwrap_or(0.0);
+                found.push(OutputStub {
+                    stem: path
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    dir: dir.to_string_lossy().into_owned(),
+                    markdown_path: path.to_string_lossy().into_owned(),
+                    modified,
+                });
+            }
+        }
+        found.sort_by(|a, b| {
+            a.modified
+                .partial_cmp(&b.modified)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        found
     }
 
     /// 设置主题并写入配置文件。
