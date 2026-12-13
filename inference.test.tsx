@@ -10,6 +10,10 @@ test(
     const stamp = `${Date.now()}`;
     const dirs: string[] = [];
     try {
+      // 加载模型之前连续两次统计页数，覆盖绑定初始化后的再次调用。
+      expect(await Engine.pdfPages("fixtures/hello.pdf")).toBe(1);
+      expect(await Engine.pdfPages("fixtures/hello.pdf")).toBe(1);
+
       await engine.loadModel();
       expect(engine.snapshot.loaded).toBe(true);
 
@@ -27,6 +31,9 @@ test(
 
         expect(Engine.fileSize(result.markdownPath)).toBeGreaterThan(0);
       }
+
+      // PDF 已由推理库渲染过，再次统计页数仍须成功。
+      expect(await Engine.pdfPages("fixtures/hello.pdf")).toBe(1);
     } finally {
       for (const dir of dirs) {
         try {

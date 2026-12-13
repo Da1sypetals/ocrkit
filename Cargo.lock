@@ -2296,7 +2296,6 @@ dependencies = [
  "image",
  "nsh-base",
  "nsh-core",
- "pdfium-render",
  "serde_json",
 ]
 

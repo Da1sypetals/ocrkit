@@ -6,7 +6,6 @@
 use dockit_ocr::pipeline::write_pdf_output;
 use dockit_ocr::{OcrService, OcrServiceConfig, PdfOutput};
 use nsh_core::prelude::*;
-use pdfium_render::prelude::*;
 use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Mutex, OnceLock};
 
@@ -83,7 +82,6 @@ enum WorkerCmd {
 static WORKER: OnceLock<mpsc::Sender<WorkerCmd>> = OnceLock::new();
 static SNAPSHOT: Mutex<Option<Snapshot>> = Mutex::new(None);
 static CONFIG: Mutex<Option<Config>> = Mutex::new(None);
-static PDFIUM: OnceLock<Mutex<Pdfium>> = OnceLock::new();
 
 fn home_dir() -> PathBuf {
     std::env::var_os("HOME")
@@ -495,14 +493,13 @@ impl Engine {
     }
 
     /// PDF 页数，供拖入校验使用。
+    /// 页数统计与 PDF 渲染共用推理库内部的 Pdfium 全局绑定，
+    /// 本进程只能存在这一份绑定，本函数不得再自行初始化。
     pub async fn pdf_pages(path: String) -> Result<u32, String> {
         blocking(move || -> Result<u32, String> {
-            let pdfium = PDFIUM.get_or_init(|| Mutex::new(Pdfium::default()));
-            let guard = pdfium.lock().map_err(|e| e.to_string())?;
-            let document = guard
-                .load_pdf_from_file(&path, None)
-                .map_err(|e| format!("读取 PDF 失败：{e}"))?;
-            Ok(document.pages().len() as u32)
+            let count = dockit_ocr::pdf_page_count(Path::new(&path))
+                .map_err(|e| format!("读取 PDF 失败：{e:#}"))?;
+            Ok(count as u32)
         })
         .await
         .map_err(|e| e.to_string())?
