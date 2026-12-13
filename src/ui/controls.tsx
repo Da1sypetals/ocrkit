@@ -1,0 +1,152 @@
+import { Text, View } from "nsh";
+import { Button, Dialog } from "nsh/base";
+import { Icon } from "./Icon";
+import type { IconName } from "./Icon";
+
+// 应用样式层：全部按钮、弹窗与分段控件的样式只在此文件与
+// Icon.tsx 中定义，页面代码只组合这些组件。
+
+export function IconButton(props: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  small?: boolean;
+  tint?: string;
+}) {
+  const size = props.small ? 14 : 16;
+  return (
+    <Button
+      onPress={props.onPress}
+      disabled={props.disabled ?? false}
+      accessibilityLabel={props.label}
+      tooltip={props.label}
+      hitSlop={2}
+      class="items-center justify-center rounded-[10px] p-1 hover:bg-accent active:bg-accent disabled:opacity-40"
+    >
+      <Icon name={props.icon} size={size} tint={props.tint} label={props.label} />
+    </Button>
+  );
+}
+
+export function SegmentedControl(props: {
+  options: readonly { id: string; label: string }[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <View class="flex-row items-center gap-0.5 rounded-full bg-tab-segmented p-0.5">
+      {props.options.map((option) => (
+        <Button
+          onPress={() => props.onChange(option.id)}
+          accessibilityLabel={option.label}
+          class={
+            props.value === option.id
+              ? "rounded-full bg-accent px-3 py-1"
+              : "rounded-full px-3 py-1 hover:bg-accent/60"
+          }
+        >
+          <Text
+            class={
+              props.value === option.id
+                ? "text-sm text-foreground"
+                : "text-sm text-muted-foreground"
+            }
+          >
+            {option.label}
+          </Text>
+        </Button>
+      ))}
+    </View>
+  );
+}
+
+export function ConfirmDialog(props: {
+  open: boolean;
+  title: string;
+  description: string;
+  confirmLabel: string;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Dialog
+      open={props.open}
+      role="alertdialog"
+      accessibilityLabel={props.title}
+      accessibilityDescription={props.description}
+      animation="fade"
+      backdropClass="bg-overlay"
+      onOpenChange={(e) => {
+        if (!e.open) props.onClose();
+      }}
+      class="m-auto w-[360px] gap-3 rounded-[10px] bg-popover p-5"
+    >
+      <Text class="text-base font-semibold text-popover-foreground">
+        {props.title}
+      </Text>
+      <Text class="text-sm leading-6 text-muted-foreground">
+        {props.description}
+      </Text>
+      <View class="mt-1 flex-row justify-end gap-2">
+        <Button
+          onPress={props.onClose}
+          accessibilityLabel="取消"
+          class="rounded-[10px] bg-secondary px-4 py-2 hover:bg-accent"
+        >
+          <Text class="text-sm text-secondary-foreground">取消</Text>
+        </Button>
+        <Button
+          onPress={props.onConfirm}
+          accessibilityLabel={props.confirmLabel}
+          class="rounded-[10px] bg-destructive px-4 py-2 hover:bg-destructive/85"
+        >
+          <Text class="text-sm text-destructive-foreground">
+            {props.confirmLabel}
+          </Text>
+        </Button>
+      </View>
+    </Dialog>
+  );
+}
+
+export function NoticeDialog(props: {
+  open: boolean;
+  title: string;
+  lines: readonly string[];
+  onClose: () => void;
+}) {
+  return (
+    <Dialog
+      open={props.open}
+      role="alertdialog"
+      accessibilityLabel={props.title}
+      animation="fade"
+      backdropClass="bg-overlay"
+      onOpenChange={(e) => {
+        if (!e.open) props.onClose();
+      }}
+      class="m-auto w-[420px] gap-3 rounded-[10px] bg-popover p-5"
+    >
+      <Text class="text-base font-semibold text-popover-foreground">
+        {props.title}
+      </Text>
+      <View class="gap-1">
+        {props.lines.map((line) => (
+          <Text class="text-sm leading-6 text-muted-foreground">
+            {line}
+          </Text>
+        ))}
+      </View>
+      <View class="mt-1 flex-row justify-end">
+        <Button
+          onPress={props.onClose}
+          accessibilityLabel="知道了"
+          class="rounded-[10px] bg-primary px-4 py-2 hover:bg-accent-foreground"
+        >
+          <Text class="text-sm text-primary-foreground">知道了</Text>
+        </Button>
+      </View>
+    </Dialog>
+  );
+}
