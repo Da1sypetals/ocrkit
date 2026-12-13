@@ -528,7 +528,7 @@ impl Engine {
 
     /// 删除一个任务输出目录。
     pub fn delete_output(path: String) -> Result<(), String> {
-        if path.is_empty() {
+        if path.is_empty() || !Path::new(&path).exists() {
             return Ok(());
         }
         std::fs::remove_dir_all(&path).map_err(|e| format!("删除输出目录失败：{e}"))

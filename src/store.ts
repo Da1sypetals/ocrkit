@@ -341,7 +341,7 @@ export function requestDelete(task: TaskRecord): void {
 export async function deleteTask(id: string): Promise<void> {
   const task = tasks().find((entry) => entry.id === id);
   if (!task || task.status === "running") return;
-  if (task.status === "done" && task.outputDir) {
+  if (task.outputDir) {
     try {
       Engine.deleteOutput(task.outputDir);
     } catch (error) {
@@ -366,8 +366,9 @@ export function requestClear(): void {
 }
 
 export async function clearAll(): Promise<void> {
-  for (const task of tasks()) {
-    if (task.status === "done" && task.outputDir) {
+  const current = tasks();
+  for (const task of current) {
+    if (task.status !== "running" && task.outputDir) {
       try {
         Engine.deleteOutput(task.outputDir);
       } catch {
@@ -375,8 +376,13 @@ export async function clearAll(): Promise<void> {
       }
     }
   }
-  tasks.set([]);
-  selectedId.set(null);
+  // 正在运行的任务保留记录，其输出目录与记录在运行结束后按单个任务删除处理。
+  const remaining = current.filter((task) => task.status === "running");
+  tasks.set(remaining);
+  const selected = selectedId();
+  if (selected !== null && !remaining.some((task) => task.id === selected)) {
+    selectedId.set(remaining.length > 0 ? remaining[0].id : null);
+  }
 }
 
 export function retryTask(id: string): void {

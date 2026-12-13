@@ -1,5 +1,6 @@
 import { expect, test } from "nsh/test";
 import { Engine } from "ocrkit/native";
+import { addPaths, clearAll, deleteTask, tasks } from "./src/store";
 
 // 端到端推理验证：加载真实模型，处理 fixtures 中的图片与 PDF，
 // 检查返回的 Markdown 全文与落盘文件。输出写到真实输出根目录下后删除。
@@ -43,6 +44,78 @@ test(
         }
       }
       await engine.unloadModel();
+    }
+  },
+  900000,
+);
+
+async function waitUntil(predicate: () => boolean): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < 600000) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error("等待任务完成超时");
+}
+
+test(
+  "删除任务同步删除输出目录",
+  async () => {
+    try {
+      await addPaths(["fixtures/hello.png"]);
+      await waitUntil(
+        () => tasks().length === 1 && tasks()[0].status === "done",
+      );
+      const task = tasks()[0];
+      const dir = task.outputDir as string;
+      expect(Engine.fileSize(dir)).toBeGreaterThan(0);
+
+      // 改为失败状态，验证失败任务删除时同样清理输出目录。
+      tasks.update((list) =>
+        list.map((entry) =>
+          entry.id === task.id ? { ...entry, status: "failed" as const } : entry,
+        ),
+      );
+      await deleteTask(task.id);
+      expect(tasks().length).toBe(0);
+      expect(() => Engine.fileSize(dir)).toThrow();
+    } finally {
+      await clearAll();
+    }
+  },
+  900000,
+);
+
+test(
+  "清空任务列表同步删除全部输出目录",
+  async () => {
+    try {
+      await addPaths(["fixtures/hello.png", "fixtures/hello.pdf"]);
+      await waitUntil(
+        () =>
+          tasks().length === 2 &&
+          tasks().every((entry) => entry.status === "done"),
+      );
+      const dirs = tasks().map((entry) => entry.outputDir as string);
+      for (const dir of dirs) {
+        expect(Engine.fileSize(dir)).toBeGreaterThan(0);
+      }
+
+      const pdf = tasks().find((entry) => entry.kind === "pdf") as {
+        id: string;
+      };
+      tasks.update((list) =>
+        list.map((entry) =>
+          entry.id === pdf.id ? { ...entry, status: "failed" as const } : entry,
+        ),
+      );
+      await clearAll();
+      expect(tasks().length).toBe(0);
+      for (const dir of dirs) {
+        expect(() => Engine.fileSize(dir)).toThrow();
+      }
+    } finally {
+      await clearAll();
     }
   },
   900000,
