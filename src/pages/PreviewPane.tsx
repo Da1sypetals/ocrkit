@@ -152,7 +152,7 @@ export function PreviewPane() {
           value={current()?.markdown ?? ""}
           readOnly
           language="markdown"
-          softWrap={false}
+          softWrap={true}
           lineNumbers
           activeLine={false}
           fontSize={13}
