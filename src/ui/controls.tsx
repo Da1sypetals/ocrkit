@@ -1,5 +1,6 @@
-import { Text, View } from "nsh";
-import { Button, Dialog } from "nsh/base";
+import { Text, View, keymap, token } from "nsh";
+import type { InputRef } from "nsh";
+import { Button, Dialog, Input } from "nsh/base";
 import { Icon } from "./Icon";
 import type { IconName } from "./Icon";
 
@@ -26,6 +27,60 @@ export function IconButton(props: {
     >
       <Icon name={props.icon} size={size} tint={props.tint} label={props.label} />
     </Button>
+  );
+}
+
+export function SearchField(props: {
+  value: () => string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  label: string;
+}) {
+  let inputRef: InputRef | null = null;
+  let focused = false;
+  const clearAndBlur = () => {
+    props.onChange("");
+    inputRef?.blur();
+  };
+  // 搜索框聚焦时 Escape 清空文本并失焦；未聚焦时不处理该按键。
+  // when 为 always：文本编辑状态下同样接收该按键。
+  keymap.bind(
+    "escape",
+    () => {
+      if (focused) clearAndBlur();
+    },
+    { when: "always" },
+  );
+  return (
+    <View
+      class="flex-row items-center gap-1.5 rounded-[10px] border border-input bg-background px-2 py-1.5"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") clearAndBlur();
+      }}
+    >
+      <Icon name="search" size={14} label="搜索" tint={token("muted-foreground")} />
+      <Input
+        ref={(node) => {
+          inputRef = node;
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") clearAndBlur();
+        }}
+        onFocus={() => {
+          focused = true;
+        }}
+        onBlur={() => {
+          focused = false;
+        }}
+        value={props.value()}
+        onChange={(e) => props.onChange(e.value)}
+        placeholder={props.placeholder}
+        accessibilityLabel={props.label}
+        autoCapitalize="none"
+        autoCorrect={false}
+        class="min-w-0 flex-1 text-sm text-foreground"
+      />
+    </View>
   );
 }
 

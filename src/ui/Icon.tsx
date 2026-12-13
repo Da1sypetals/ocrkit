@@ -6,6 +6,7 @@ import download from "../../assets/icons/download.svg";
 import palette from "../../assets/icons/palette.svg";
 import power from "../../assets/icons/power.svg";
 import refresh from "../../assets/icons/refresh.svg";
+import search from "../../assets/icons/search.svg";
 import trash from "../../assets/icons/trash.svg";
 import x from "../../assets/icons/x.svg";
 
@@ -18,6 +19,7 @@ export const ICONS = {
   palette,
   refresh,
   check,
+  search,
 } as const;
 
 export type IconName = keyof typeof ICONS;

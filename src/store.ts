@@ -29,6 +29,7 @@ export interface TaskRecord {
   sourcePath?: string;
   bytes?: Uint8Array;
   status: TaskStatus;
+  createdAt: number;
   error?: string;
   outputDir?: string;
   markdownPath?: string;
@@ -37,6 +38,7 @@ export interface TaskRecord {
 
 export const tasks = signal<TaskRecord[]>([]);
 export const selectedId = signal<string | null>(null);
+export const searchQuery = signal("");
 export const dragOver = signal(false);
 export const notice = signal<{ title: string; lines: string[] } | null>(null);
 export const confirmState = signal<
@@ -61,6 +63,19 @@ let sequence = 0;
 function nextId(): string {
   sequence += 1;
   return `task-${Date.now()}-${sequence}`;
+}
+
+let lastCreatedAt = 0;
+
+// 同一毫秒内连续创建的任务保持严格递增，列表倒序时后创建的任务排在前面。
+function nextCreatedAt(): number {
+  lastCreatedAt = Math.max(Date.now(), lastCreatedAt + 1);
+  return lastCreatedAt;
+}
+
+function createdAtFromId(id: string): number {
+  const match = /^task-(\d+)-/.exec(id);
+  return match ? Number(match[1]) : 0;
 }
 
 export function errorMessage(error: unknown): string {
@@ -141,16 +156,33 @@ export function selectedTask(): TaskRecord | undefined {
   return tasks().find((task) => task.id === id);
 }
 
+// 查询文本去除首尾全部空白字符后按大小写不敏感规则匹配文件名。
+function matchesQuery(name: string, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return name.toLowerCase().includes(needle);
+}
+
 export function waitingTasks(): TaskRecord[] {
-  return tasks().filter(
-    (task) => task.status === "waiting" || task.status === "running",
-  );
+  const query = searchQuery();
+  return tasks()
+    .filter(
+      (task) =>
+        (task.status === "waiting" || task.status === "running") &&
+        matchesQuery(task.name, query),
+    )
+    .sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export function finishedTasks(): TaskRecord[] {
-  return tasks().filter(
-    (task) => task.status === "done" || task.status === "failed",
-  );
+  const query = searchQuery();
+  return tasks()
+    .filter(
+      (task) =>
+        (task.status === "done" || task.status === "failed") &&
+        matchesQuery(task.name, query),
+    )
+    .sort((a, b) => b.createdAt - a.createdAt);
 }
 
 async function reserveOutputDir(name: string): Promise<string> {
@@ -244,6 +276,7 @@ export async function addPaths(uris: readonly string[]): Promise<void> {
           size: Engine.fileSize(path),
           sourcePath: path,
           status: "waiting",
+          createdAt: nextCreatedAt(),
         });
       } else if (IMAGE_EXTS.has(ext)) {
         Engine.imageInfo(path);
@@ -254,6 +287,7 @@ export async function addPaths(uris: readonly string[]): Promise<void> {
           size: Engine.fileSize(path),
           sourcePath: path,
           status: "waiting",
+          createdAt: nextCreatedAt(),
         });
       } else {
         rejected.push(`${name}：不支持的文件类型`);
@@ -301,6 +335,7 @@ export async function addClipboardImage(): Promise<boolean> {
     size: bytes.length,
     bytes,
     status: "waiting",
+    createdAt: nextCreatedAt(),
   };
   tasks.update((list) => [...list, task]);
   selectedId.set(task.id);
@@ -407,7 +442,12 @@ export function retryTask(id: string): void {
   if (!task) return;
   tasks.update((list) => [
     ...list.filter((entry) => entry.id !== id),
-    { ...task, status: "waiting", error: undefined },
+    {
+      ...task,
+      status: "waiting",
+      error: undefined,
+      createdAt: nextCreatedAt(),
+    },
   ]);
   selectedId.set(id);
   persistTasks();
@@ -423,6 +463,7 @@ interface PersistedTask {
   size: number;
   sourcePath?: string;
   status: TaskStatus;
+  createdAt?: number;
   error?: string;
   outputDir?: string;
   markdownPath?: string;
@@ -478,6 +519,7 @@ function persistTasks(): void {
         size: task.size,
         sourcePath: task.sourcePath,
         status: task.status,
+        createdAt: task.createdAt,
         error: task.error,
         outputDir: task.outputDir,
         markdownPath: task.markdownPath,
@@ -525,6 +567,7 @@ export function restoreTasks(): void {
         kind: "pdf",
         size,
         status: "done",
+        createdAt: index,
         outputDir: stub.dir,
         markdownPath: stub.markdownPath,
       };
@@ -554,6 +597,7 @@ export function restoreTasks(): void {
           : saved.error,
       outputDir: saved.outputDir,
       markdownPath: saved.markdownPath,
+      createdAt: saved.createdAt ?? createdAtFromId(saved.id),
       bytes: saved.bytesB64 ? base64ToBytes(saved.bytesB64) : undefined,
     }));
     tasks.set(restored);

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, open, test } from "nsh/test";
+import { afterAll, beforeAll, expect, open, test } from "nsh/test";
 import { Engine } from "ocrkit/native";
 
 // 界面测试从空任务列表开始；测试结束后恢复原有任务持久化文件。
@@ -83,3 +83,59 @@ test(
   },
   600000,
 );
+
+test("搜索按文件名过滤任务，Escape 清空并失焦，列表按创建时间倒序", async () => {
+  const engine = new Engine();
+  engine.saveTasks(
+    JSON.stringify({
+      version: 1,
+      selectedId: "search-a",
+      tasks: [
+        {
+          id: "search-a",
+          name: "Alpha 计划",
+          kind: "pdf",
+          size: 1,
+          status: "done",
+          createdAt: 1000,
+        },
+        {
+          id: "search-b",
+          name: "beta 报告",
+          kind: "pdf",
+          size: 1,
+          status: "done",
+          createdAt: 3000,
+        },
+        {
+          id: "search-c",
+          name: "Gamma 计划",
+          kind: "pdf",
+          size: 1,
+          status: "done",
+          createdAt: 2000,
+        },
+      ],
+    }),
+  );
+  const app = await open("./App.tsx");
+  await app.waitFor("Alpha 计划");
+  await app.waitFor("beta 报告");
+  const ordered = app
+    .texts()
+    .filter(
+      (text) =>
+        text === "Alpha 计划" || text === "beta 报告" || text === "Gamma 计划",
+    );
+  expect(ordered).toEqual(["beta 报告", "Gamma 计划", "Alpha 计划"]);
+  await app.type("搜索文件名", "  ALPHA ");
+  await app.waitFor("beta 报告", { state: "gone" });
+  await app.waitFor("Gamma 计划", { state: "gone" });
+  await app.keyboard.press("escape");
+  await app.waitFor("beta 报告");
+  await app.waitFor("Gamma 计划");
+  // 失焦后继续按键不改变查询，全部任务保持可见。
+  await app.keyboard.press("z");
+  await app.wait(300);
+  await app.waitFor("beta 报告");
+});

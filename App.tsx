@@ -14,6 +14,7 @@ import {
   handlePaste,
   notice,
   requestClear,
+  searchQuery,
   snap,
   tasks,
   toggleModel,
@@ -21,7 +22,7 @@ import {
 } from "./src/store";
 import { TaskCard } from "./src/pages/TaskCard";
 import { PreviewPane } from "./src/pages/PreviewPane";
-import { ConfirmDialog, IconButton, NoticeDialog } from "./src/ui/controls";
+import { ConfirmDialog, IconButton, NoticeDialog, SearchField } from "./src/ui/controls";
 import { Icon } from "./src/ui/Icon";
 import { THEME_IDS, THEME_LABELS } from "./src/ui/themes";
 import type { ThemeId } from "./src/ui/themes";
@@ -129,6 +130,14 @@ function Sidebar() {
               />
               <ThemeMenu />
             </View>
+            <View class="px-3 pb-2">
+              <SearchField
+                value={() => searchQuery()}
+                onChange={(value) => searchQuery.set(value)}
+                placeholder="搜索文件名"
+                label="搜索文件名"
+              />
+            </View>
             <List
               each={waitingTasks()}
               estimatedItemSize={68}
@@ -137,7 +146,9 @@ function Sidebar() {
               class="min-h-0 flex-1"
               empty={
                 <View class="px-4 py-2">
-                  <Text class="text-sm text-muted-foreground">暂无任务</Text>
+                  <Text class="text-sm text-muted-foreground">
+                    {searchQuery().trim() ? "没有匹配的任务" : "暂无任务"}
+                  </Text>
                 </View>
               }
             >
@@ -158,7 +169,11 @@ function Sidebar() {
               class="min-h-0 flex-1"
               empty={
                 <View class="px-4 py-2">
-                  <Text class="text-sm text-muted-foreground">暂无已完成任务</Text>
+                  <Text class="text-sm text-muted-foreground">
+                    {searchQuery().trim()
+                      ? "没有匹配的已完成任务"
+                      : "暂无已完成任务"}
+                  </Text>
                 </View>
               }
             >
