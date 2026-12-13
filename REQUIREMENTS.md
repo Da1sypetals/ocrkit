@@ -92,7 +92,7 @@ epostit 包含四套主题，默认主题为 `morganite`。四套主题的令牌
 | `accent.background` | `#f3dde2` | `#dbeee0` | `#f0e2c4` | `#2e3236` |
 | `accent.foreground` | `#9c5a6b` | `#4e7d5d` | `#96733f` | `#8b98a3` |
 | `border` | `#3b282c14` | `#25392c14` | `#3e362714` | `#e3e6e814` |
-| `list.active.background` | `#e3aeb899` | `#aad6b699` | `#dfc29499` | `#4a505699` |
+| `list.active.background` | `#dda0ae` | `#93c4a2` | `#d9b57e` | `#4d545e` |
 | `list.hover.background` | `#3b282c0d` | `#25392c0d` | `#3e36270d` | `#e3e6e80d` |
 | `selection.background` | `#e3aeb8` | `#aad6b6` | `#dfc294` | `#4a5056` |
 | `popover.background` | `#ffffff` | `#ffffff` | `#fffdf6` | `#26292c` |

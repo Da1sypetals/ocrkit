@@ -125,8 +125,12 @@ export function PreviewPane() {
           value={current()?.markdown ?? ""}
           readOnly
           language="markdown"
-          softWrap
+          softWrap={false}
           lineNumbers
+          activeLine={false}
+          fontSize={13}
+          lineHeight={20}
+          classes={{ selection: "bg-accent" }}
           class="min-h-0 flex-1"
         />
       ) : (
