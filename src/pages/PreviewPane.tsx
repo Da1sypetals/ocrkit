@@ -122,21 +122,19 @@ export function PreviewPane() {
             </Tooltip>
           }
           disabled={!current() || current()?.status !== "done"}
-          class="flex-row items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 hover:bg-accent active:bg-accent disabled:opacity-40"
+          hitSlop={2}
+          class="items-center justify-center rounded-[10px] p-1 hover:bg-accent active:bg-accent disabled:opacity-40"
         >
           {copied() ? (
             <Icon
               name="check"
-              size={14}
+              size={16}
               label="已复制"
               tint={token("accent-foreground")}
             />
           ) : (
-            <Icon name="copy" size={14} label="复制 Markdown" />
+            <Icon name="copy" size={16} label="复制 Markdown" />
           )}
-          <Text class="text-sm text-foreground">
-            {copied() ? "已复制" : "复制 Markdown"}
-          </Text>
         </Button>
       </View>
       {!current() ? (
