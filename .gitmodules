@@ -1,0 +1,3 @@
+[submodule "paddle-ocr-core-mac"]
+	path = paddle-ocr-core-mac
+	url = https://github.com/Da1sypetals/paddle-ocr-core-mac
