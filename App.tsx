@@ -24,7 +24,7 @@ import { TaskCard } from "./src/pages/TaskCard";
 import { PreviewPane } from "./src/pages/PreviewPane";
 import { ConfirmDialog, IconButton, NoticeDialog, SearchField } from "./src/ui/controls";
 import { Icon } from "./src/ui/Icon";
-import { THEME_IDS, THEME_LABELS } from "./src/ui/themes";
+import { THEME_IDS, THEME_LABELS, isThemeId } from "./src/ui/themes";
 import type { ThemeId } from "./src/ui/themes";
 
 function ThemeMenu() {
@@ -49,15 +49,17 @@ function ThemeMenu() {
     >
       {THEME_IDS.map((id) => (
         <MenuItem
+          class="flex-row items-center"
+          checked={snap().theme === id}
+          role="menuitemradio"
+          indicator={
+            <Icon name="check" size={14} label="当前主题" tint={token("accent-foreground")} />
+          }
+          indicatorClass="flex w-[18px] self-stretch items-center justify-center opacity-0 checked:opacity-100"
           onSelect={() => applyTheme(id as ThemeId)}
           accessibilityLabel={THEME_LABELS[id as ThemeId]}
         >
-          <View class="flex-row items-center gap-2 px-2 py-1.5">
-            {snap().theme === id ? (
-              <Icon name="check" size={14} label="当前主题" tint={token("accent-foreground")} />
-            ) : (
-              <View style={{ width: 14, height: 14 }} />
-            )}
+          <View class="flex-row items-center py-1.5">
             <Text class="text-sm text-popover-foreground">
               {THEME_LABELS[id as ThemeId]}
             </Text>
@@ -200,6 +202,25 @@ function Shell() {
       titleBar: { style: "hidden", controlsOffset: { x: 14, y: 12 } },
     });
     win.setBounds({ size: { width: 1220, height: 800 } });
+    // 框架在窗口创建后应用 nsh.json 内置主题，覆盖初始化时的 setTheme；
+    // 挂载时、下一帧与窗口获得焦点时重新应用保存的主题，使其最终生效。
+    const savedTheme = engine.snapshot.theme;
+    if (isThemeId(savedTheme)) {
+      applyTheme(savedTheme);
+    }
+    requestAnimationFrame(() => {
+      const theme = snap().theme;
+      if (isThemeId(theme)) {
+        applyTheme(theme);
+      }
+    });
+    win.on("focusChange", (event) => {
+      if (!event.focused) return;
+      const theme = snap().theme;
+      if (isThemeId(theme)) {
+        applyTheme(theme);
+      }
+    });
   });
   const confirm = () => confirmState();
   const info = () => notice();
