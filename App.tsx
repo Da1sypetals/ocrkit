@@ -116,7 +116,7 @@ function Sidebar() {
                 Tasks
               </Text>
               <IconButton
-                icon={snap().loaded ? "power" : "download"}
+                icon="power"
                 label={modelLabel()}
                 tint={
                   snap().loaded
