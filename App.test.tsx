@@ -169,7 +169,7 @@ test(
       const app = await open("./App.tsx");
       await app.setViewport(1220, 800);
       await app.waitFor("复制任务");
-      await app.press("复制 Markdown");
+      await app.press("复制 Markdown >> nth=1");
       await app.waitFor("已复制");
       await app.waitFor("复制 Markdown");
     } finally {
@@ -235,6 +235,84 @@ test("删除确认弹窗可经取消按钮关闭（无头驱动不支持向弹�
   await app.waitFor("删除任务？", { state: "gone" });
   await app.waitFor("弹窗任务");
 });
+
+test("点击任务卡片使搜索框失焦", async () => {
+  const engine = new Engine();
+  engine.saveTasks(
+    JSON.stringify({
+      version: 1,
+      selectedId: "blur-a",
+      tasks: [
+        {
+          id: "blur-a",
+          name: "Alpha 计划",
+          kind: "pdf",
+          size: 1,
+          status: "done",
+          createdAt: 1000,
+        },
+        {
+          id: "blur-b",
+          name: "beta 报告",
+          kind: "pdf",
+          size: 1,
+          status: "done",
+          createdAt: 3000,
+        },
+      ],
+    }),
+  );
+  const app = await open("./App.tsx", { platform: "macos" });
+  await app.waitFor("Alpha 计划");
+  await app.type("搜索文件名", "ALPHA");
+  await app.waitFor("beta 报告", { state: "gone" });
+  // 点击任务卡片（搜索框外）使输入框失焦；失焦后按键不再写入查询。
+  await app.press("Alpha 计划");
+  await app.keyboard.press("z");
+  await app.wait(300);
+  await app.waitFor("Alpha 计划");
+  await app.waitFor("beta 报告", { state: "gone" });
+});
+
+test(
+  "已完成卡片复制按钮复制全部 Markdown 到剪贴板",
+  async () => {
+    const engine = new Engine();
+    const stamp = `${Date.now()}`;
+    const dir = `${engine.outputsRoot()}/cardcopy-${stamp}`;
+    try {
+      await engine.loadModel();
+      const res = await engine.processFile("fixtures/hello.png", dir);
+      engine.saveTasks(
+        JSON.stringify({
+          version: 1,
+          selectedId: "cardcopy-a",
+          tasks: [
+            {
+              id: "cardcopy-a",
+              name: "卡片复制任务",
+              kind: "image",
+              size: 1,
+              status: "done",
+              outputDir: dir,
+              markdownPath: res.markdownPath,
+              createdAt: 6000,
+            },
+          ],
+        }),
+      );
+      const app = await open("./App.tsx", { platform: "macos" });
+      await app.waitFor("卡片复制任务");
+      await app.press("复制 Markdown >> nth=0");
+      await app.waitFor("已复制");
+      expect(app.clipboard()).toBe(res.markdown);
+    } finally {
+      Engine.deleteOutput(dir);
+      await engine.unloadModel();
+    }
+  },
+  600000,
+);
 
 test("关闭按钮只隐藏窗口，应用继续运行", async () => {
   const app = await open("./App.tsx", { platform: "macos" });

@@ -2,6 +2,7 @@ import { Clipboard, setColorScheme, setTheme, signal } from "nsh";
 import { stat } from "fs/promises";
 import { Engine } from "ocrkit/native";
 import { THEMES, THEME_SCHEME, isThemeId } from "./ui/themes";
+import { blurSearchFromOutside } from "./ui/controls";
 import type { ThemeId } from "./ui/themes";
 
 // 任务与运行队列由 TSX 持有，模型状态与配置由 Rust 持有。
@@ -189,19 +190,24 @@ export function finishedTasks(): TaskRecord[] {
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 
+function shortId(): string {
+  const uuid = globalThis.crypto?.randomUUID?.() ?? "";
+  if (uuid) return uuid.slice(0, 8);
+  return Math.floor(Math.random() * 0xffffffff)
+    .toString(16)
+    .padStart(8, "0");
+}
+
 async function reserveOutputDir(name: string): Promise<string> {
   const root = engine.outputsRoot();
   const stem = stemOf(name);
-  let candidate = `${root}/${stem}`;
-  let suffix = 2;
   for (;;) {
+    const candidate = `${root}/${stem}-${shortId()}`;
     try {
       await stat(candidate);
     } catch {
       return candidate;
     }
-    candidate = `${root}/${stem}-${suffix}`;
-    suffix += 1;
   }
 }
 
@@ -372,6 +378,7 @@ export async function toggleModel(): Promise<void> {
 }
 
 export function selectTask(id: string): void {
+  blurSearchFromOutside();
   selectedId.set(id);
   persistTasks();
   const task = tasks().find((entry) => entry.id === id);
@@ -624,6 +631,17 @@ export function restoreTasks(): void {
 }
 
 restoreTasks();
+
+export const copiedTaskId = signal<string | null>(null);
+let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+export async function copyTask(task: TaskRecord): Promise<void> {
+  if (await copyTaskMarkdown(task)) {
+    copiedTaskId.set(task.id);
+    if (copiedTimer !== undefined) clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => copiedTaskId.set(null), 1600);
+  }
+}
 
 export async function copyTaskMarkdown(task: TaskRecord): Promise<boolean> {
   if (task.status !== "done") return false;

@@ -1,6 +1,7 @@
-import { List, Text, View, effect, keymap, mount, signal, token } from "nsh";
-import { Menu, MenuItem, ResizablePanel, ResizablePanelGroup, Tooltip } from "nsh/base";
-import { Application, currentWindow } from "nsh/desktop";
+import { List, Text, View, effect, keymap, mount, signal, token, untracked } from "nsh";
+import type { ViewRef } from "nsh";
+import { Popover, ResizablePanel, ResizablePanelGroup, Tooltip } from "nsh/base";
+import { Application, currentWindow, displays } from "nsh/desktop";
 import {
   addPaths,
   applyTheme,
@@ -22,19 +23,59 @@ import {
 } from "./src/store";
 import { TaskCard } from "./src/pages/TaskCard";
 import { PreviewPane } from "./src/pages/PreviewPane";
-import { ConfirmDialog, IconButton, NoticeDialog, SearchField } from "./src/ui/controls";
+import {
+  ConfirmDialog,
+  IconButton,
+  NoticeDialog,
+  SearchField,
+  blurSearchFromOutside,
+} from "./src/ui/controls";
 import { Icon } from "./src/ui/Icon";
 import { THEME_IDS, THEME_LABELS, isThemeId } from "./src/ui/themes";
 import type { ThemeId } from "./src/ui/themes";
 
 function ThemeMenu() {
+  // 用 Popover 自绘菜单行：Menu 内部的 items 滚动容器指示器在重开时会
+  // 以残留状态画出灰条；自绘行没有滚动容器，该指示器不存在。
+  const open = signal(false);
+  let pendingFocus: number | null = null;
+  const triggerFocused = signal(false);
+  const openFromTrigger = (index: number) => {
+    if (!triggerFocused() || open()) return;
+    pendingFocus = index;
+    open.set(true);
+  };
+  keymap.bind("enter", () => openFromTrigger(0));
+  keymap.bind("space", () => openFromTrigger(0));
+  keymap.bind("down", () => openFromTrigger(0));
+  keymap.bind("up", () => openFromTrigger(THEME_IDS.length - 1));
+  const rowRefs: (ViewRef | null)[] = [];
+  const focusRow = (index: number) => {
+    const next = Math.max(0, Math.min(THEME_IDS.length - 1, index));
+    rowRefs[next]?.focus();
+  };
+  const choose = (id: ThemeId) => {
+    applyTheme(id);
+    open.set(false);
+  };
   return (
-    <Menu
+    <Popover
       placement="bottom"
       align="end"
-      popupClass="rounded-[10px] border border-border bg-popover p-1 shadow-lg"
+      open={open()}
+      onOpenChange={(e) => open.set(e.open)}
+      onOpen={() => {
+        if (pendingFocus !== null) {
+          focusRow(pendingFocus);
+          pendingFocus = null;
+        }
+      }}
+      popupClass="rounded-[10px] border border-border bg-popover shadow-lg"
       trigger={
         <View
+          focusable
+          onFocus={() => triggerFocused.set(true)}
+          onBlur={() => triggerFocused.set(false)}
           accessibilityLabel="切换主题"
           tooltip={
             <Tooltip class="rounded-[6px] bg-popover px-2 py-1 shadow-md">
@@ -47,26 +88,65 @@ function ThemeMenu() {
         </View>
       }
     >
-      {THEME_IDS.map((id) => (
-        <MenuItem
-          class="flex-row items-center"
-          checked={snap().theme === id}
-          role="menuitemradio"
-          indicator={
-            <Icon name="check" size={14} label="当前主题" tint={token("accent-foreground")} />
-          }
-          indicatorClass="flex w-[18px] self-stretch items-center justify-center opacity-0 checked:opacity-100"
-          onSelect={() => applyTheme(id as ThemeId)}
-          accessibilityLabel={THEME_LABELS[id as ThemeId]}
-        >
-          <View class="flex-row items-center py-1.5">
-            <Text class="text-sm text-popover-foreground">
-              {THEME_LABELS[id as ThemeId]}
-            </Text>
+      <View class="flex-col">
+        {THEME_IDS.map((id, index) => (
+          <View
+            ref={(node) => {
+              rowRefs[index] = node;
+            }}
+            focusable
+            role="menuitemradio"
+            accessibilityState={{ checked: snap().theme === id }}
+            accessibilityLabel={THEME_LABELS[id as ThemeId]}
+            class="flex-row items-center hover:bg-accent focus:bg-accent"
+            onMouseMove={() => focusRow(index)}
+            onPress={() => choose(id as ThemeId)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                focusRow(index + 1);
+              } else if (e.key === "ArrowUp") {
+                focusRow(index - 1);
+              } else if (e.key === "Home") {
+                focusRow(0);
+              } else if (e.key === "End") {
+                focusRow(THEME_IDS.length - 1);
+              } else if (e.key === "PageDown") {
+                focusRow(THEME_IDS.length - 1);
+              } else if (e.key === "PageUp") {
+                focusRow(0);
+              } else if (e.key === "Enter" || e.key === " ") {
+                choose(id as ThemeId);
+              } else if (e.key.length === 1) {
+                const letter = e.key.toLowerCase();
+                for (let step = 1; step <= THEME_IDS.length; step++) {
+                  const next = (index + step) % THEME_IDS.length;
+                  const label = THEME_LABELS[THEME_IDS[next] as ThemeId];
+                  if (label.toLowerCase().startsWith(letter)) {
+                    focusRow(next);
+                    break;
+                  }
+                }
+              }
+            }}
+          >
+            <View
+              class={
+                snap().theme === id
+                  ? "flex w-[18px] self-stretch items-center justify-center"
+                  : "flex w-[18px] self-stretch items-center justify-center opacity-0"
+              }
+            >
+              <Icon name="check" size={14} label="当前主题" tint={token("accent-foreground")} />
+            </View>
+            <View class="flex-row items-center px-2 py-1">
+              <Text class="text-sm text-popover-foreground">
+                {THEME_LABELS[id as ThemeId]}
+              </Text>
+            </View>
           </View>
-        </MenuItem>
-      ))}
-    </Menu>
+        ))}
+      </View>
+    </Popover>
   );
 }
 
@@ -82,6 +162,7 @@ function Sidebar() {
   };
   return (
     <View
+      onPressDown={() => blurSearchFromOutside()}
       onLayout={(e) => height.set(e.bounds.size.height)}
       onFileDragEnter={() => dragOver.set(true)}
       onFileDragLeave={() => dragOver.set(false)}
@@ -146,6 +227,7 @@ function Sidebar() {
             </View>
             <List
               each={waitingTasks()}
+              scrollbar={false}
               estimatedItemSize={68}
               keyExtractor={(task) => task.id}
               contentClass="gap-2 px-3 pb-2"
@@ -169,6 +251,7 @@ function Sidebar() {
             </Text>
             <List
               each={finishedTasks()}
+              scrollbar={false}
               estimatedItemSize={68}
               keyExtractor={(task) => task.id}
               contentClass="gap-2 px-3 pb-2"
@@ -210,6 +293,19 @@ function Shell() {
       Application.quit();
     });
     win.setBounds({ size: { width: 1220, height: 800 } });
+    // 框架把窗口居中到首个显示器；虚拟显示器排第一时窗口落在物理屏幕之外，
+    // 挂载时与下一帧检查：窗口不在主显示器上时居中到主显示器。之后的用户拖动不受影响。
+    const centerOnPrimary = () => {
+      untracked(() => {
+        const primary = displays().find((d) => d.primary);
+        const state = win.state();
+        if (primary && state?.display && state.display.id !== primary.id) {
+          win.center({ display: primary.id });
+        }
+      });
+    };
+    centerOnPrimary();
+    requestAnimationFrame(centerOnPrimary);
     // 框架在窗口创建后应用 nsh.json 内置主题，覆盖初始化时的 setTheme；
     // 挂载时、下一帧与窗口获得焦点时重新应用保存的主题，使其最终生效。
     const savedTheme = engine.snapshot.theme;
@@ -233,7 +329,10 @@ function Shell() {
   const confirm = () => confirmState();
   const info = () => notice();
   return (
-    <View class="h-full flex-1 flex-row bg-background font-sans">
+    <View
+      class="h-full flex-1 flex-row bg-background font-sans"
+      onPressDown={() => blurSearchFromOutside()}
+    >
       <ResizablePanelGroup
         axis="horizontal"
         handleClass="h-full w-[3px] bg-sidebar-border hover:bg-accent-foreground/60"
@@ -252,6 +351,17 @@ function Shell() {
           <PreviewPane />
         </ResizablePanel>
       </ResizablePanelGroup>
+      <View
+        desktop={{ windowDrag: true }}
+        onPress={() => blurSearchFromOutside()}
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          height: win.titleBar().height,
+        }}
+      />
       <ConfirmDialog
         open={confirm() !== null}
         title={confirm()?.title ?? ""}

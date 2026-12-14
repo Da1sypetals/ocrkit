@@ -1,14 +1,15 @@
 import { Image, Scroll, Text, View, signal, token } from "nsh";
 import { Button, Editor, TextView, Tooltip } from "nsh/base";
 import {
-  copyTaskMarkdown,
+  copiedTaskId,
+  copyTask,
   errorMessage,
   notice,
   retryTask,
   selectedTask,
   snap,
 } from "../store";
-import { SegmentedControl } from "../ui/controls";
+import { SegmentedControl, blurSearchFromOutside } from "../ui/controls";
 import { Icon } from "../ui/Icon";
 
 export const previewMode = signal<"preview" | "markdown">("preview");
@@ -78,23 +79,21 @@ function StatusBody(props: { title: string; detail?: string }) {
 
 export function PreviewPane() {
   const current = () => selectedTask();
-  const copied = signal(false);
-  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  const copied = () => copiedTaskId() === current()?.id;
   const copyCurrent = async () => {
     const task = current();
     if (!task) return;
     try {
-      if (await copyTaskMarkdown(task)) {
-        copied.set(true);
-        if (copiedTimer !== undefined) clearTimeout(copiedTimer);
-        copiedTimer = setTimeout(() => copied.set(false), 1600);
-      }
+      await copyTask(task);
     } catch (error) {
       notice.set({ title: "复制失败", lines: [errorMessage(error)] });
     }
   };
   return (
-    <View class="h-full min-w-0 flex-1 flex-col bg-background">
+    <View
+      class="h-full min-w-0 flex-1 flex-col bg-background"
+      onPressDown={() => blurSearchFromOutside()}
+    >
       <View class="h-12 flex-row items-center gap-2 border-b border-border px-4">
         <Text
           style={{ numberOfLines: 1 }}
@@ -201,7 +200,7 @@ export function PreviewPane() {
           class="min-h-0 flex-1 font-mono"
         />
       ) : (
-        <Scroll class="min-h-0 flex-1">
+        <Scroll class="min-h-0 flex-1" scrollbar={false}>
           <TextView
             markdown={current()?.markdown ?? ""}
             selectable

@@ -1,6 +1,8 @@
 import { Shader, Text, View, token } from "nsh";
 import { ContextMenu, MenuItem } from "nsh/base";
 import {
+  copiedTaskId,
+  copyTask,
   formatSize,
   requestDelete,
   revealTask,
@@ -127,19 +129,41 @@ export function TaskCard(props: { task: () => TaskRecord }) {
             <Text class="text-xs text-muted-foreground">
               {formatSize(props.task().size)}
             </Text>
-            <IconButton
-              small
-              icon="trash"
-              label="删除任务"
-              disabled={props.task().status === "running"}
-              tint={token("muted-foreground")}
-              onPress={() => requestDelete(props.task())}
-            />
+            <View class="flex-row items-center gap-1">
+              {props.task().status === "done" ? (
+                <IconButton
+                  small
+                  icon={
+                    copiedTaskId() === props.task().id ? "check" : "copy"
+                  }
+                  label={
+                    copiedTaskId() === props.task().id
+                      ? "已复制"
+                      : "复制 Markdown"
+                  }
+                  tint={
+                    copiedTaskId() === props.task().id
+                      ? token("accent-foreground")
+                      : token("muted-foreground")
+                  }
+                  onPress={() => void copyTask(props.task())}
+                />
+              ) : null}
+              <IconButton
+                small
+                icon="trash"
+                label="删除任务"
+                disabled={props.task().status === "running"}
+                tint={token("muted-foreground")}
+                onPress={() => requestDelete(props.task())}
+              />
+            </View>
           </View>
         </View>
       }
     >
       <MenuItem
+        class="hover:bg-accent focus:bg-accent"
         accessibilityLabel="Reveal in Finder"
         onSelect={() => revealTask(props.task())}
       >

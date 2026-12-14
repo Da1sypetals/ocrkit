@@ -18,7 +18,10 @@ export function IconButton(props: {
   const size = props.small ? 14 : 16;
   return (
     <Button
-      onPress={props.onPress}
+      onPress={() => {
+        blurSearchNow();
+        props.onPress();
+      }}
       disabled={props.disabled ?? false}
       accessibilityLabel={props.label}
       tooltip={
@@ -32,6 +35,20 @@ export function IconButton(props: {
       <Icon name={props.icon} size={size} tint={props.tint} label={props.label} />
     </Button>
   );
+}
+
+// 当前搜索输入框的失焦回调与最近一次在搜索框内的按下时间戳，
+// 供应用根视图在外部按下时失焦（刚在搜索框内按下时不失焦）。
+let blurActiveSearch: (() => void) | null = null;
+let lastSearchPressAt = 0;
+
+export function blurSearchFromOutside(): void {
+  if (Date.now() - lastSearchPressAt < 80) return;
+  blurActiveSearch?.();
+}
+
+function blurSearchNow(): void {
+  blurActiveSearch?.();
 }
 
 export function SearchField(props: {
@@ -58,6 +75,9 @@ export function SearchField(props: {
   return (
     <View
       class="flex-row items-center gap-1.5 rounded-[10px] border border-input bg-background px-2 py-1.5"
+      onPressDown={() => {
+        lastSearchPressAt = Date.now();
+      }}
       onKeyDown={(e) => {
         if (e.key === "Escape") clearAndBlur();
       }}
@@ -66,6 +86,7 @@ export function SearchField(props: {
       <Input
         ref={(node) => {
           inputRef = node;
+          blurActiveSearch = node ? () => node.blur() : null;
         }}
         onKeyDown={(e) => {
           if (e.key === "Escape") clearAndBlur();
@@ -97,7 +118,10 @@ export function SegmentedControl(props: {
     <View class="flex-row items-center gap-0.5 rounded-full bg-tab-segmented p-0.5">
       {props.options.map((option) => (
         <Button
-          onPress={() => props.onChange(option.id)}
+          onPress={() => {
+            blurSearchNow();
+            props.onChange(option.id);
+          }}
           accessibilityLabel={option.label}
           class={
             props.value === option.id
