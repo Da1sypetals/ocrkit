@@ -1,6 +1,6 @@
 import { List, Text, View, effect, keymap, mount, signal, token } from "nsh";
 import { Menu, MenuItem, ResizablePanel, ResizablePanelGroup, Tooltip } from "nsh/base";
-import { currentWindow } from "nsh/desktop";
+import { Application, currentWindow } from "nsh/desktop";
 import {
   addPaths,
   applyTheme,
@@ -200,6 +200,14 @@ function Shell() {
   effect(() => {
     win.set({
       titleBar: { style: "hidden", controlsOffset: { x: 14, y: 12 } },
+      closeOnPress: false,
+    });
+    // 关闭按钮只隐藏窗口（应用留在程序坞）；Cmd+Q 与程序坞退出经 quitRequest 真正退出。
+    win.on("closePress", () => {
+      win.hide();
+    });
+    Application.on("quitRequest", () => {
+      Application.quit();
     });
     win.setBounds({ size: { width: 1220, height: 800 } });
     // 框架在窗口创建后应用 nsh.json 内置主题，覆盖初始化时的 setTheme；

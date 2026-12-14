@@ -235,3 +235,12 @@ test("删除确认弹窗可经取消按钮关闭（无头驱动不支持向弹�
   await app.waitFor("删除任务？", { state: "gone" });
   await app.waitFor("弹窗任务");
 });
+
+test("关闭按钮只隐藏窗口，应用继续运行", async () => {
+  const app = await open("./App.tsx", { platform: "macos" });
+  await app.waitFor("切换主题");
+  const win = app.window("main");
+  await win.pressClose();
+  await app.waitUntil(() => win.state()?.visible === false);
+  expect(win.state()).not.toBeNull();
+});
