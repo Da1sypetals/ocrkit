@@ -198,7 +198,7 @@ export function PreviewPane() {
           fontSize={13}
           lineHeight={20}
           classes={{ selection: "bg-accent" }}
-          class="min-h-0 flex-1"
+          class="min-h-0 flex-1 font-mono"
         />
       ) : (
         <Scroll class="min-h-0 flex-1">
@@ -206,7 +206,7 @@ export function PreviewPane() {
             markdown={current()?.markdown ?? ""}
             selectable
             links="open"
-            class="px-6 py-5 text-[15px] leading-7 text-foreground"
+            class="px-6 py-5 font-mono text-[15px] leading-7 text-foreground"
             classes={TEXTVIEW_CLASSES}
             renderImage={(image) => (
               <MarkdownImage

@@ -378,6 +378,12 @@ export function selectTask(id: string): void {
   if (task) void loadMarkdown(task);
 }
 
+export function revealTask(task: TaskRecord): void {
+  if (task.outputDir) {
+    engine.revealInFinder(task.outputDir);
+  }
+}
+
 export function requestDelete(task: TaskRecord): void {
   if (task.status === "running") return;
   if (task.status === "done") {

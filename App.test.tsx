@@ -179,3 +179,59 @@ test(
   },
   600000,
 );
+
+test("已完成任务右键菜单含 Reveal in Finder，Escape 退出菜单", async () => {
+  const engine = new Engine();
+  engine.saveTasks(
+    JSON.stringify({
+      version: 1,
+      selectedId: "ctx-a",
+      tasks: [
+        {
+          id: "ctx-a",
+          name: "菜单任务",
+          kind: "pdf",
+          size: 1,
+          status: "done",
+          outputDir: "fixtures",
+          createdAt: 4000,
+        },
+      ],
+    }),
+  );
+  const app = await open("./App.tsx", { platform: "macos" });
+  await app.waitFor("菜单任务");
+  await app.rightClick("菜单任务");
+  await app.waitFor("Reveal in Finder");
+  await app.keyboard.press("escape");
+  await app.waitFor("Reveal in Finder", { state: "gone" });
+  await app.waitFor("菜单任务");
+});
+
+test("删除确认弹窗可经取消按钮关闭（无头驱动不支持向弹窗投递 Escape）", async () => {
+  const engine = new Engine();
+  engine.saveTasks(
+    JSON.stringify({
+      version: 1,
+      selectedId: "dlg-a",
+      tasks: [
+        {
+          id: "dlg-a",
+          name: "弹窗任务",
+          kind: "pdf",
+          size: 1,
+          status: "done",
+          outputDir: "fixtures",
+          createdAt: 5000,
+        },
+      ],
+    }),
+  );
+  const app = await open("./App.tsx", { platform: "macos" });
+  await app.waitFor("弹窗任务");
+  await app.press("删除任务");
+  await app.waitFor("删除任务？");
+  await app.press("取消");
+  await app.waitFor("删除任务？", { state: "gone" });
+  await app.waitFor("弹窗任务");
+});

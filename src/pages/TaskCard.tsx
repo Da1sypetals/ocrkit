@@ -1,5 +1,13 @@
 import { Shader, Text, View, token } from "nsh";
-import { formatSize, requestDelete, selectTask, selectedId, taskStatusLabel } from "../store";
+import { ContextMenu, MenuItem } from "nsh/base";
+import {
+  formatSize,
+  requestDelete,
+  revealTask,
+  selectTask,
+  selectedId,
+  taskStatusLabel,
+} from "../store";
 import type { TaskRecord } from "../store";
 import { IconButton } from "../ui/controls";
 
@@ -72,61 +80,73 @@ function RunningBackground() {
 // 列表单元格被复用、选中状态变化时按当前任务重新求值。
 export function TaskCard(props: { task: () => TaskRecord }) {
   return (
-    <View
-      onPress={() => selectTask(props.task().id)}
-      accessibilityLabel={props.task().name}
-      class="w-full rounded-[10px] border px-3 py-2 hover:bg-list-hover"
-      style={{
-        backgroundColor:
-          selectedId() === props.task().id
-            ? token("list-active")
-            : undefined,
-        borderColor:
-          selectedId() === props.task().id
-            ? token("accent-foreground")
-            : token("border"),
-        opacity:
-          props.task().status === "waiting" &&
-          selectedId() !== props.task().id
-            ? 0.72
-            : 1,
-        overflow: "hidden",
-      }}
+    <ContextMenu
+      disabled={props.task().status !== "done"}
+      popupClass="min-w-[180px] rounded-[10px] border border-border bg-popover p-1 shadow-lg"
+      trigger={
+        <View
+          onPress={() => selectTask(props.task().id)}
+          accessibilityLabel={props.task().name}
+          class="w-full rounded-[10px] border px-3 py-2 hover:bg-list-hover"
+          style={{
+            backgroundColor:
+              selectedId() === props.task().id ? token("list-active") : undefined,
+            borderColor:
+              selectedId() === props.task().id
+                ? token("accent-foreground")
+                : token("border"),
+            opacity:
+              props.task().status === "waiting" && selectedId() !== props.task().id
+                ? 0.72
+                : 1,
+            overflow: "hidden",
+          }}
+        >
+          {props.task().status === "running" ? <RunningBackground /> : null}
+          <View class="flex-row items-start justify-between gap-2">
+            <Text
+              style={{ numberOfLines: 1 }}
+              tooltip={props.task().name}
+              class={`min-w-0 flex-1 text-sm ${
+                props.task().status === "waiting" &&
+                selectedId() !== props.task().id
+                  ? "text-muted-foreground"
+                  : "text-foreground"
+              }`}
+            >
+              {props.task().name}
+            </Text>
+            <Text
+              class="shrink-0 text-xs"
+              style={{ color: statusColor(props.task().status) }}
+            >
+              {taskStatusLabel(props.task())}
+            </Text>
+          </View>
+          <View class="mt-0.5 flex-row items-end justify-between">
+            <Text class="text-xs text-muted-foreground">
+              {formatSize(props.task().size)}
+            </Text>
+            <IconButton
+              small
+              icon="trash"
+              label="删除任务"
+              disabled={props.task().status === "running"}
+              tint={token("muted-foreground")}
+              onPress={() => requestDelete(props.task())}
+            />
+          </View>
+        </View>
+      }
     >
-      {props.task().status === "running" ? <RunningBackground /> : null}
-      <View class="flex-row items-start justify-between gap-2">
-        <Text
-          style={{ numberOfLines: 1 }}
-          tooltip={props.task().name}
-          class={`min-w-0 flex-1 text-sm ${
-            props.task().status === "waiting" &&
-            selectedId() !== props.task().id
-              ? "text-muted-foreground"
-              : "text-foreground"
-          }`}
-        >
-          {props.task().name}
-        </Text>
-        <Text
-          class="shrink-0 text-xs"
-          style={{ color: statusColor(props.task().status) }}
-        >
-          {taskStatusLabel(props.task())}
-        </Text>
-      </View>
-      <View class="mt-0.5 flex-row items-end justify-between">
-        <Text class="text-xs text-muted-foreground">
-          {formatSize(props.task().size)}
-        </Text>
-        <IconButton
-          small
-          icon="trash"
-          label="删除任务"
-          disabled={props.task().status === "running"}
-          tint={token("muted-foreground")}
-          onPress={() => requestDelete(props.task())}
-        />
-      </View>
-    </View>
+      <MenuItem
+        accessibilityLabel="Reveal in Finder"
+        onSelect={() => revealTask(props.task())}
+      >
+        <View class="flex-row items-center px-2 py-1.5">
+          <Text class="text-sm text-popover-foreground">Reveal in Finder</Text>
+        </View>
+      </MenuItem>
+    </ContextMenu>
   );
 }

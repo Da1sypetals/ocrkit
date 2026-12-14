@@ -570,6 +570,17 @@ impl Engine {
         outputs_root().to_string_lossy().into_owned()
     }
 
+    /// 在 Finder 中显示指定路径（任务输出目录）。
+    pub fn reveal_in_finder(&self, path: String) {
+        if path.is_empty() {
+            return;
+        }
+        let _ = std::process::Command::new("open")
+            .arg("-R")
+            .arg(&path)
+            .spawn();
+    }
+
     /// 读取持久化的任务记录文件，文件不存在时返回空字符串。
     pub fn load_tasks(&self) -> String {
         std::fs::read_to_string(tasks_path()).unwrap_or_default()

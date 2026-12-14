@@ -24,7 +24,10 @@ export const THEME_SCHEME: Record<ThemeId, "light" | "dark"> = {
   nocturne: "dark",
 };
 
-const FONT =
+// 界面字体与苹果系统默认字体一致（Finder 使用的 SF Pro）；编辑器字体保持等宽栈不变。
+const UI_FONT =
+  '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif';
+const MONO_FONT =
   '"JetBrains Mono", "Source Han Serif CN", "Source Han Serif SC", "Noto Serif SC", "Songti SC"';
 
 type Vars = Record<string, string>;
@@ -32,7 +35,7 @@ type Vars = Record<string, string>;
 function vars(v: Vars): Theme {
   return {
     cssVars: {
-      theme: { "font-sans": FONT, "font-mono": FONT, radius: "10px", ...v },
+      theme: { "font-sans": UI_FONT, "font-mono": MONO_FONT, radius: "10px", ...v },
     },
   };
 }

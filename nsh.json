@@ -8,7 +8,7 @@
   "theme": {
     "cssVars": {
       "theme": {
-        "font-sans": "\"JetBrains Mono\", \"Source Han Serif CN\", \"Source Han Serif SC\", \"Noto Serif SC\", \"Songti SC\"",
+        "font-sans": "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", \"SF Pro Display\", \"Helvetica Neue\", Arial, sans-serif",
         "font-mono": "\"JetBrains Mono\", \"Source Han Serif CN\", \"Source Han Serif SC\", \"Noto Serif SC\", \"Songti SC\"",
         "radius": "10px"
       },

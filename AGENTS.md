@@ -131,3 +131,5 @@ I am completely NOT interested in "what does not work". Do not reply me with suc
 
 You must commit your work in a manageable manner and reasonable granularity.
 All commit messages must be one line of English. You are disallowed to add details after an empty line.
+
+All UI text must be in English.

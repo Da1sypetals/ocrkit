@@ -1,5 +1,5 @@
 import { Text, View, keymap, token } from "nsh";
-import type { InputRef } from "nsh";
+import type { InputRef, ViewRef } from "nsh";
 import { Button, Dialog, Input, Tooltip } from "nsh/base";
 import { Icon } from "./Icon";
 import type { IconName } from "./Icon";
@@ -128,14 +128,20 @@ export function ConfirmDialog(props: {
   onClose: () => void;
   onConfirm: () => void;
 }) {
+  // alertdialog 角色下 Escape 默认不关闭，显式允许并经 onCancel 收口；
+  // 弹窗打开时把键盘焦点移到按钮行容器，使 Escape 按键到达弹窗内容。
+  let boxRef: ViewRef | null = null;
   return (
     <Dialog
       open={props.open}
       role="alertdialog"
+      closeOnEscape
       accessibilityLabel={props.title}
       accessibilityDescription={props.description}
       animation="fade"
       backdropClass="bg-overlay"
+      onOpen={() => boxRef?.focus()}
+      onCancel={() => props.onClose()}
       onOpenChange={(e) => {
         if (!e.open) props.onClose();
       }}
@@ -147,7 +153,16 @@ export function ConfirmDialog(props: {
       <Text class="text-sm leading-6 text-muted-foreground">
         {props.description}
       </Text>
-      <View class="mt-1 flex-row justify-end gap-2">
+      <View
+        ref={(node) => {
+          boxRef = node;
+        }}
+        focusable
+        class="mt-1 flex-row justify-end gap-2"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") props.onClose();
+        }}
+      >
         <Button
           onPress={props.onClose}
           accessibilityLabel="取消"
@@ -175,13 +190,17 @@ export function NoticeDialog(props: {
   lines: readonly string[];
   onClose: () => void;
 }) {
+  let boxRef: ViewRef | null = null;
   return (
     <Dialog
       open={props.open}
       role="alertdialog"
+      closeOnEscape
       accessibilityLabel={props.title}
       animation="fade"
       backdropClass="bg-overlay"
+      onOpen={() => boxRef?.focus()}
+      onCancel={() => props.onClose()}
       onOpenChange={(e) => {
         if (!e.open) props.onClose();
       }}
@@ -197,7 +216,16 @@ export function NoticeDialog(props: {
           </Text>
         ))}
       </View>
-      <View class="mt-1 flex-row justify-end">
+      <View
+        ref={(node) => {
+          boxRef = node;
+        }}
+        focusable
+        class="mt-1 flex-row justify-end"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") props.onClose();
+        }}
+      >
         <Button
           onPress={props.onClose}
           accessibilityLabel="知道了"
