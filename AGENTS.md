@@ -129,6 +129,8 @@ I am completely NOT interested in "what does not work". Do not reply me with suc
 
 ## 项目
 
+每次开发或者修复完都必须进行重新安装。使用`bash install.sh`进行重新安装，禁止携带任何额外的环境变量或者pipe等。
+
 You must commit your work in a manageable manner and reasonable granularity.
 All commit messages must be one line of English. You are disallowed to add details after an empty line.
 
